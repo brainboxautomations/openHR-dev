@@ -66,3 +66,18 @@ export function useClonePosition() {
     },
   });
 }
+
+export function useDeletePosition() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => PositionsService.remove(id),
+    onSuccess: (_result, id) => {
+      qc.removeQueries({ queryKey: ["positions", id] });
+      qc.removeQueries({ queryKey: ["candidates", id] });
+      qc.invalidateQueries({ queryKey: KEY });
+      qc.invalidateQueries({ queryKey: ["candidate-profile"] });
+      qc.invalidateQueries({ queryKey: ["messages"] });
+      qc.invalidateQueries({ queryKey: ["threads"] });
+    },
+  });
+}

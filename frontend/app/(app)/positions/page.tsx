@@ -5,7 +5,12 @@ import Link from "next/link";
 
 import { cn } from "@/utilities/cn";
 import { useNavigate } from "@/hooks/use-navigate";
-import { useClonePosition, usePositions, useSetPositionStatus } from "@/hooks/use-positions";
+import {
+  useClonePosition,
+  useDeletePosition,
+  usePositions,
+  useSetPositionStatus,
+} from "@/hooks/use-positions";
 import { useToast } from "@/providers/toast-provider";
 import { apiErrorMessage } from "@/utilities/api-error";
 import type { PositionListItem, PositionStatus } from "@/types/api";
@@ -14,6 +19,7 @@ import { PlusIcon, SearchIcon, DotsIcon } from "@/components/atoms/icons";
 import { FloatingMenu } from "@/components/molecules/floating-menu";
 import { PositionStatusBadge } from "@/components/molecules/position-status-badge";
 import { PositionsTableSkeleton } from "@/components/molecules/positions-table-skeleton";
+import { DeletePositionDialog } from "@/components/organisms/delete-position-dialog";
 import { POSITION_STATUS_LABEL, POSITION_STATUS_TRANSITIONS } from "@/utilities/position-status";
 import { Briefcase } from "lucide-react";
 
@@ -54,6 +60,9 @@ export default function PositionsPage() {
   const { push, isNavigating } = useNavigate();
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<StatusTab>("all");
+  const [deleteTarget, setDeleteTarget] = useState<PositionListItem | null>(null);
+  const deletePosition = useDeletePosition();
+  const toast = useToast();
 
   const { data: positions, isLoading, isError, error, refetch, isFetching } = usePositions();
   const all = useMemo(() => positions ?? [], [positions]);
@@ -82,8 +91,36 @@ export default function PositionsPage() {
 
   const isEmpty = !isLoading && !isError && all.length === 0;
 
+  const askToDelete = (position: PositionListItem) => {
+    deletePosition.reset();
+    setDeleteTarget(position);
+  };
+
+  const confirmDelete = () => {
+    if (!deleteTarget) return;
+    const { id, title } = deleteTarget;
+    deletePosition.mutate(id, {
+      onSuccess: () => {
+        setDeleteTarget(null);
+        toast.show({ message: `Deleted “${title}”.` });
+      },
+    });
+  };
+
   return (
     <div className="mx-auto max-w-275 px-8 pb-16 pt-7">
+      <DeletePositionDialog
+        key={deleteTarget?.id ?? "closed"}
+        position={deleteTarget}
+        pending={deletePosition.isPending}
+        error={
+          deletePosition.isError
+            ? apiErrorMessage(deletePosition.error, "The server refused, so nothing was deleted.")
+            : null
+        }
+        onConfirm={confirmDelete}
+        onCancel={() => setDeleteTarget(null)}
+      />
       <div className="mb-5.5 flex items-end justify-between gap-5">
         <div>
           <h1 className="mb-1 text-2xl font-semibold tracking-[-0.02em]">Positions</h1>
@@ -197,7 +234,12 @@ export default function PositionsPage() {
             </div>
           ) : (
             rows.map((p, i) => (
-              <PositionRow key={p.id} position={p} tint={iconTints[i % iconTints.length]!} />
+              <PositionRow
+                key={p.id}
+                position={p}
+                tint={iconTints[i % iconTints.length]!}
+                onDelete={askToDelete}
+              />
             ))
           ))}
       </div>
@@ -205,7 +247,13 @@ export default function PositionsPage() {
   );
 }
 
-function PositionRow({ position, tint }: { position: PositionListItem; tint: string }) {
+type PositionRowProps = {
+  position: PositionListItem;
+  tint: string;
+  onDelete: (position: PositionListItem) => void;
+};
+
+function PositionRow({ position, tint, onDelete }: PositionRowProps) {
   return (
     <Link
       href={`/positions/${position.id}/board`}
@@ -241,13 +289,18 @@ function PositionRow({ position, tint }: { position: PositionListItem; tint: str
         {formatCreated(position.createdAt)}
       </div>
       <div className="flex justify-end">
-        <RowMenu position={position} />
+        <RowMenu position={position} onDelete={onDelete} />
       </div>
     </Link>
   );
 }
 
-function RowMenu({ position }: { position: PositionListItem }) {
+type RowMenuProps = {
+  position: PositionListItem;
+  onDelete: (position: PositionListItem) => void;
+};
+
+function RowMenu({ position, onDelete }: RowMenuProps) {
   const { push } = useNavigate();
   const [open, setOpen] = useState(false);
   const anchorRef = useRef<HTMLButtonElement>(null);
@@ -365,6 +418,19 @@ function RowMenu({ position }: { position: PositionListItem }) {
               {transition.label}
             </button>
           ))}
+          <div className="my-1 h-px bg-slate-100" />
+          <button
+            type="button"
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              setOpen(false);
+              onDelete(position);
+            }}
+            className="flex w-full items-center px-3 py-1.5 text-left text-[13px] text-red-700 hover:bg-red-50"
+          >
+            Delete
+          </button>
         </div>
       </FloatingMenu>
     </div>
