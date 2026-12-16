@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CandidatesService } from "@/services/candidates-service";
 import { candidateSearchWords } from "@/utilities/candidate-search";
 import type {
+  BulkCandidateDelete,
   BulkCandidateEmail,
   BulkCandidateQuestionnaire,
   BulkCandidateUpdate,
@@ -126,6 +127,40 @@ export function useBulkUpdateCandidates(positionId: string | null) {
     onSettled: () => {
       qc.invalidateQueries({ queryKey: key });
       // An open profile shows the stage and archived state this just changed.
+      qc.invalidateQueries({ queryKey: ["candidate-profile"] });
+    },
+  });
+}
+
+function invalidateAfterDelete(qc: ReturnType<typeof useQueryClient>, positionId: string | null) {
+  qc.invalidateQueries({ queryKey: candidatesKey(positionId) });
+  qc.invalidateQueries({ queryKey: ["positions"] });
+  qc.invalidateQueries({ queryKey: ["messages"] });
+  qc.invalidateQueries({ queryKey: ["threads"] });
+}
+
+export function useDeleteCandidate(positionId: string | null) {
+  const qc = useQueryClient();
+
+  return useMutation({
+    mutationFn: (id: string) => CandidatesService.remove(id),
+    onSuccess: (_result, id) => {
+      invalidateAfterDelete(qc, positionId);
+      qc.invalidateQueries({
+        queryKey: ["candidate-profile"],
+        predicate: (query) => query.queryKey[1] !== id,
+      });
+    },
+  });
+}
+
+export function useBulkDeleteCandidates(positionId: string | null) {
+  const qc = useQueryClient();
+
+  return useMutation({
+    mutationFn: (input: BulkCandidateDelete) => CandidatesService.bulkDelete(input),
+    onSettled: () => {
+      invalidateAfterDelete(qc, positionId);
       qc.invalidateQueries({ queryKey: ["candidate-profile"] });
     },
   });

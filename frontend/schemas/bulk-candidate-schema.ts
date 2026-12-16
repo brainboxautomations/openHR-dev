@@ -25,6 +25,10 @@ export const bulkCandidateExportSchema = z.object({
   applicationIds: applicationIdList,
 });
 
+export const bulkCandidateDeleteSchema = z.object({
+  applicationIds: applicationIdList,
+});
+
 export const bulkCandidateEmailSchema = z.object({
   applicationIds: applicationIdList,
 
@@ -40,5 +44,6 @@ export const bulkCandidateQuestionnaireSchema = z.object({
 
 export type BulkCandidateUpdateValues = z.infer<typeof bulkCandidateUpdateSchema>;
 export type BulkCandidateExportValues = z.infer<typeof bulkCandidateExportSchema>;
+export type BulkCandidateDeleteValues = z.infer<typeof bulkCandidateDeleteSchema>;
 export type BulkCandidateEmailValues = z.infer<typeof bulkCandidateEmailSchema>;
 export type BulkCandidateQuestionnaireValues = z.infer<typeof bulkCandidateQuestionnaireSchema>;

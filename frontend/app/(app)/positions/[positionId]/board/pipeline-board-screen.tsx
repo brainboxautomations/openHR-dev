@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 
 import { cn } from "@/utilities/cn";
 import {
+  useBulkDeleteCandidates,
   useBulkEmailCandidates,
   useBulkSendQuestionnaire,
   useBulkUpdateCandidates,
@@ -96,6 +97,7 @@ export function PipelineBoardScreen({ positionId }: { positionId: string }) {
 
   const updateCandidate = useUpdateCandidate(positionId);
   const bulkUpdateCandidates = useBulkUpdateCandidates(positionId);
+  const bulkDeleteCandidates = useBulkDeleteCandidates(positionId);
   const bulkEmailCandidates = useBulkEmailCandidates(positionId);
   const cancelMessageBatch = useCancelMessageBatch();
   const bulkSendQuestionnaire = useBulkSendQuestionnaire(positionId);
@@ -393,6 +395,44 @@ export function PipelineBoardScreen({ positionId }: { positionId: string }) {
         successMessage: "They stay searchable with “Include archived” on.",
       },
     );
+
+  const bulkDelete = () => {
+    const applicationIds = [...selected];
+    if (applicationIds.length === 0) return;
+
+    setPendingBulkAction("delete");
+    setBulkOutcome(null);
+
+    bulkDeleteCandidates.mutate(
+      { applicationIds },
+      {
+        onSuccess: (result) => {
+          setPendingBulkAction(null);
+          setBulkOutcome(
+            buildBulkOutcome(
+              { succeeded: result.deleted.length, failures: result.failures },
+              applicationIds.length,
+              {
+                pastTense: "deleted",
+                successMessage: "They and their files are gone for good.",
+              },
+              nameForApplication,
+            ),
+          );
+          replaceSelection(result.failures.map((failure) => failure.applicationId));
+        },
+        onError: (error) => {
+          setPendingBulkAction(null);
+          setBulkOutcome(
+            bulkErrorOutcome(
+              "delete",
+              apiErrorMessage(error, "The server refused this bulk delete. Nothing was deleted."),
+            ),
+          );
+        },
+      },
+    );
+  };
 
   const bulkExport = () => {
     const applicationIds = [...selected];
@@ -733,6 +773,7 @@ export function PipelineBoardScreen({ positionId }: { positionId: string }) {
           onSendEmail={bulkSendEmail}
           onSendQuestionnaire={bulkSendQuestionnaireToSelection}
           onArchive={bulkArchive}
+          onDelete={bulkDelete}
           onExport={bulkExport}
           onClearSelection={() => {
             replaceSelection([]);

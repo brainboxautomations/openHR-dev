@@ -12,7 +12,7 @@ export const BULK_SEND_UNCERTAIN =
 
 export const BULK_SEND_NOT_SENT = "Not sent: the server turned this request down.";
 
-function chunk<T>(items: T[], size: number): T[][] {
+export function chunk<T>(items: T[], size: number): T[][] {
   const chunks: T[][] = [];
   for (let i = 0; i < items.length; i += size) chunks.push(items.slice(i, i + size));
   return chunks;

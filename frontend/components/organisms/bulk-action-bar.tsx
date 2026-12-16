@@ -13,9 +13,17 @@ import { DEFAULT_REMINDER } from "@/utilities/stage-action-form";
 import type { MessageTemplate, PipelineStage, QuestionnaireTemplate } from "@/types/api";
 import { CheckboxIndicator } from "@/components/atoms/checkbox";
 import { CloseIcon } from "@/components/atoms/icons";
-import { Archive, ArrowRight, Download, FileText, Mail, type LucideIcon } from "lucide-react";
+import {
+  Archive,
+  ArrowRight,
+  Download,
+  FileText,
+  Mail,
+  Trash2,
+  type LucideIcon,
+} from "lucide-react";
 
-export type BulkActionId = "move" | "email" | "questionnaire" | "archive" | "export";
+export type BulkActionId = "move" | "email" | "questionnaire" | "archive" | "delete" | "export";
 
 export type BulkActionBarProps = {
   selectedCount: number;
@@ -29,6 +37,7 @@ export type BulkActionBarProps = {
   onSendEmail: (messageTemplateId: string) => void;
   onSendQuestionnaire: (questionnaireTemplateId: string, sendReminders: boolean) => void;
   onArchive: () => void;
+  onDelete: () => void;
   onExport: () => void;
   onClearSelection: () => void;
   onDismissOutcome: () => void;
@@ -72,6 +81,7 @@ const ACTION_GLYPH: Record<BulkActionId | "email" | "quest", LucideIcon> = {
   quest: FileText,
   questionnaire: FileText,
   archive: Archive,
+  delete: Trash2,
   export: Download,
 };
 
@@ -83,7 +93,7 @@ function ActionIcon({ action }: { action: BulkActionId | "email" | "quest" }) {
 const barButtonClass =
   "flex items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1.75 text-xs text-slate-200 hover:bg-slate-800 disabled:cursor-not-allowed disabled:text-slate-500 disabled:hover:bg-transparent";
 
-type BulkPanel = "move" | "email" | "questionnaire" | "archive";
+type BulkPanel = "move" | "email" | "questionnaire" | "archive" | "delete";
 
 export function BulkActionBar({
   selectedCount,
@@ -97,6 +107,7 @@ export function BulkActionBar({
   onSendEmail,
   onSendQuestionnaire,
   onArchive,
+  onDelete,
   onExport,
   onClearSelection,
   onDismissOutcome,
@@ -133,6 +144,11 @@ export function BulkActionBar({
   const confirmArchive = () => {
     closePanel();
     onArchive();
+  };
+
+  const confirmDelete = () => {
+    closePanel();
+    onDelete();
   };
 
   return (
@@ -331,6 +347,35 @@ export function BulkActionBar({
         </div>
       )}
 
+      {openPanel === "delete" && (
+        <div className="pointer-events-auto w-85 rounded-xl border border-red-200 bg-red-50 p-4 shadow-modal">
+          <div className="text-sm font-semibold text-red-800">
+            Permanently delete {selectedCount} {candidateNoun(selectedCount)}?
+          </div>
+          <div className="mt-0.5 text-[13px] leading-relaxed text-red-700">
+            This deletes {selectedCount === 1 ? "them" : "all of them"} from this position, with
+            their files, notes and questionnaire answers, and cancels any email still scheduled for
+            them. Anyone with no other application is removed entirely. This can&apos;t be undone.
+          </div>
+          <div className="mt-3 flex items-center justify-end gap-2">
+            <button
+              type="button"
+              onClick={closePanel}
+              className="flex h-8 items-center rounded-md border border-slate-300 bg-white px-3 text-[13px] font-medium text-slate-700 hover:bg-slate-50"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={confirmDelete}
+              className="flex h-8 items-center rounded-md bg-red-600 px-3 text-[13px] font-medium text-white hover:bg-red-700"
+            >
+              Delete {selectedCount}
+            </button>
+          </div>
+        </div>
+      )}
+
       {hasSelection && (
         <div className="pointer-events-auto flex h-11 items-center gap-0.5 rounded-xl bg-slate-900 pl-3.75 pr-1.75 shadow-bulk">
           <span className="mr-1.5 whitespace-nowrap text-xs font-semibold text-white">
@@ -375,6 +420,16 @@ export function BulkActionBar({
           >
             {pendingAction === "archive" ? <Spinner /> : <ActionIcon action="archive" />}
             Archive
+          </button>
+
+          <button
+            type="button"
+            disabled={isBusy}
+            onClick={() => togglePanel("delete")}
+            className={barButtonClass}
+          >
+            {pendingAction === "delete" ? <Spinner /> : <ActionIcon action="delete" />}
+            Delete
           </button>
 
           <button

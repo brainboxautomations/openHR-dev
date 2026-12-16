@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, type ReactNode } from "react";
 
 import { Button } from "@/components/atoms/button";
 
@@ -12,6 +12,8 @@ type ConfirmDialogProps = {
   cancelLabel?: string;
   danger?: boolean;
   loading?: boolean;
+  confirmDisabled?: boolean;
+  children?: ReactNode;
   onConfirm: () => void;
   onCancel: () => void;
 };
@@ -24,17 +26,19 @@ export function ConfirmDialog({
   cancelLabel = "Cancel",
   danger = false,
   loading = false,
+  confirmDisabled = false,
+  children,
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
   useEffect(() => {
     if (!open) return;
     function onKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") onCancel();
+      if (event.key === "Escape" && !loading) onCancel();
     }
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [open, onCancel]);
+  }, [open, loading, onCancel]);
 
   if (!open) return null;
 
@@ -44,6 +48,7 @@ export function ConfirmDialog({
         type="button"
         aria-label="Dismiss"
         className="absolute inset-0 h-full w-full cursor-default bg-slate-900/30"
+        disabled={loading}
         onClick={onCancel}
       />
 
@@ -59,12 +64,18 @@ export function ConfirmDialog({
         {description && (
           <div className="mt-1.5 text-[13px] leading-relaxed text-slate-500">{description}</div>
         )}
+        {children}
 
         <div className="mt-4.5 flex items-center justify-end gap-2">
           <Button variant="secondary" onClick={onCancel} disabled={loading}>
             {cancelLabel}
           </Button>
-          <Button variant={danger ? "reject" : "primary"} onClick={onConfirm} loading={loading}>
+          <Button
+            variant={danger ? "reject" : "primary"}
+            onClick={onConfirm}
+            loading={loading}
+            disabled={confirmDisabled}
+          >
             {confirmLabel}
           </Button>
         </div>
