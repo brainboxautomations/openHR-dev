@@ -1358,6 +1358,36 @@ so a second success code would add a branch without adding information. 4xx is
 reserved for a request that was wrong as a whole — an unparseable body, an empty
 selection, a `stageId` that names no stage anywhere.
 
+### Deleting a candidate cancels their email before it deletes anything
+
+`app/api/applications/_delete.ts` is the one place candidates are deleted: by
+`DELETE /api/applications/[id]`, by `POST /api/applications/bulk-delete`, and by
+`DELETE /api/positions/[id]` for every application on the position before the
+position itself goes. Deleting removes a candidate from one position; a person
+left with no other application is deleted too, which cascades their messages,
+threads and documents.
+
+The order is the point. `messages.application_id` is `on delete set null`, and
+the scheduled-message worker sends any due `scheduled` row whatever its
+application is, so deleting an application with a queued email would still
+email the candidate. Each application's scheduled outbound messages are
+cancelled first, through `cancel_scheduled_message` (`0034`); an application
+whose cancel fails is not deleted and is reported as a failure. Then the file
+paths are read (documents and file/video answers), the rows are deleted one
+application at a time so failures are per candidate, exactly as the bulk update
+reports them, and only then are files touched.
+
+Files are removed **after** the rows and **best effort**: a storage failure
+never undoes or fails the delete; it is logged with a `candidate-delete:`
+prefix. A path is only removed when `unreferenced_upload_paths` (`0052`) says
+nothing still points at it, so a file shared with another row survives, and any
+resume or video that is left behind is picked up by the nightly orphan clean-up
+once its grace period passes. Message attachments are removed only when the
+person is deleted with their messages.
+
+Finally the email's `apply` rows in `public_submission_attempts` (`0048`) are
+deleted with the service client, so the same address can apply again at once.
+
 ### Export is a JSON read; the CSV is built in the browser
 
 `POST /api/applications/export` returns `{records, missingIds}` — DTOs, like every

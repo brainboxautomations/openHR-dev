@@ -33,6 +33,9 @@ A screenshot of the wrong state beats a description of it.
 - [ ] Publish as **listed**; it appears on `/careers`
 - [ ] Edit the position after publishing; changes save
 - [ ] Move it draft → open → closed → archived
+- [ ] **Clone** a live position from its ⋯ menu — you land on the copy's edit page; it is a draft titled "… (copy)" with the same details and stages, and no candidates
+- [ ] On the copy, open a stage's actions — a "move to stage" action points at the copy's own stage, and moving a candidate on the copy never touches the original
+- [ ] **Delete** a position with no candidates — a plain confirm, and it disappears from the list
 
 ### Should fail well
 
@@ -42,6 +45,7 @@ A screenshot of the wrong state beats a description of it.
 - [ ] Close a position that has candidates — **nobody is moved and nobody is emailed.** Closing is not a notification.
 - [ ] Publish as **unlisted** — absent from `/careers`, reachable by direct link
 - [ ] Publish as **disabled** — the direct link stops working too
+- [ ] Delete a position **with candidates** — the dialog says how many, and the button stays disabled until the title is typed exactly. Afterwards its candidates are gone, and anyone who had also applied elsewhere is still there under the other position
 
 ---
 
@@ -83,6 +87,8 @@ A screenshot of the wrong state beats a description of it.
 - [ ] Switch positions from the profile when the person has applied to two
 - [ ] **Prev / next** through candidates, matching the filtered order the board showed
 - [ ] Every filter: stage, added date, last activity, starred, unseen, include archived, and free-text search on name and email
+- [ ] **Delete a candidate** from their profile (⋯ → Delete candidate) — you are taken back to the board with a confirmation, and they are gone from it
+- [ ] Delete a candidate, then **apply again with the same email** straight away — accepted, not refused as "too many applications"
 
 ### Should fail well
 
@@ -91,6 +97,8 @@ A screenshot of the wrong state beats a description of it.
 - [ ] Drag a candidate into a rejection column and back out; it behaves like any other column
 - [ ] **Prev / next order matches the columns left to right**, rejection stages included
 - [ ] Open prev/next from the Inbox instead of the board — **no navigation offered**, because there is no filter context
+- [ ] **Schedule an email to a candidate, then delete them** before it is due — it never arrives
+- [ ] Delete a candidate who **applied to two positions** — only this position's application goes; their profile, emails and the other application stay
 - [ ] Archive a candidate, then find them again with "include archived"
 - [ ] **Go offline, then change a stage** — it must show an error and revert. It must **not** show the new stage as if it worked.
 - [ ] Same test for starring, notes, and custom attributes
@@ -181,6 +189,7 @@ A screenshot of the wrong state beats a description of it.
 - [ ] Select several candidates by hand; move them all to another stage
 - [ ] Select by filter, then **Select all**
 - [ ] Bulk archive
+- [ ] Bulk delete — the confirm says how many will be permanently deleted with their files; afterwards they are gone from the board
 - [ ] Bulk export — open the CSV and check the columns
 - [ ] Bulk send email — **each recipient gets their own message**
 - [ ] Bulk send questionnaire — each candidate gets their **own link**
