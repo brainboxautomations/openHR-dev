@@ -5,7 +5,9 @@ import Link from "next/link";
 
 import { cn } from "@/utilities/cn";
 import { useNavigate } from "@/hooks/use-navigate";
-import { usePositions, useSetPositionStatus } from "@/hooks/use-positions";
+import { useClonePosition, usePositions, useSetPositionStatus } from "@/hooks/use-positions";
+import { useToast } from "@/providers/toast-provider";
+import { apiErrorMessage } from "@/utilities/api-error";
 import type { PositionListItem, PositionStatus } from "@/types/api";
 import { Button } from "@/components/atoms/button";
 import { PlusIcon, SearchIcon, DotsIcon } from "@/components/atoms/icons";
@@ -250,7 +252,25 @@ function RowMenu({ position }: { position: PositionListItem }) {
   const [open, setOpen] = useState(false);
   const anchorRef = useRef<HTMLButtonElement>(null);
   const setStatus = useSetPositionStatus();
+  const clonePosition = useClonePosition();
+  const toast = useToast();
   const transitions = POSITION_STATUS_TRANSITIONS[position.status];
+
+  const cloneIntoDraft = () =>
+    clonePosition.mutate(position.id, {
+      onSuccess: (copy) => {
+        setOpen(false);
+        toast.show({ message: `Cloned as “${copy.title}”. It is a draft until you publish it.` });
+        push(`/positions/${copy.id}/edit`);
+      },
+      onError: (error) => {
+        setOpen(false);
+        toast.show({
+          tone: "error",
+          message: apiErrorMessage(error, "Couldn’t clone this position. Nothing was created."),
+        });
+      },
+    });
 
   return (
     <div onClick={(e) => e.preventDefault()}>
@@ -262,6 +282,7 @@ function RowMenu({ position }: { position: PositionListItem }) {
           e.stopPropagation();
           setOpen((v) => !v);
         }}
+        aria-label={`Actions for ${position.title}`}
         className="flex h-7 w-7 items-center justify-center rounded-md text-slate-400 hover:bg-slate-200 hover:text-slate-600"
       >
         <DotsIcon size={15} />
@@ -279,6 +300,18 @@ function RowMenu({ position }: { position: PositionListItem }) {
             className="flex w-full items-center px-3 py-1.5 text-left text-[13px] text-slate-700 hover:bg-slate-50"
           >
             Edit position
+          </button>
+          <button
+            type="button"
+            disabled={clonePosition.isPending}
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              cloneIntoDraft();
+            }}
+            className="flex w-full items-center px-3 py-1.5 text-left text-[13px] text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+          >
+            {clonePosition.isPending ? "Cloning…" : "Clone"}
           </button>
           <button
             type="button"

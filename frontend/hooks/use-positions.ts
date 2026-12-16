@@ -56,3 +56,13 @@ export function useSetPositionStatus() {
     },
   });
 }
+
+export function useClonePosition() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => PositionsService.clone(id),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: KEY });
+    },
+  });
+}
