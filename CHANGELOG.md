@@ -30,6 +30,19 @@ environment variables and one-off steps are listed here. See
     previous one. They are ignored while you type, while a menu or dialog is
     open, and with a modifier key held.
   - Choosing the stage a candidate is already in no longer sends an update.
+- **Clone a position** from its menu on the Positions list. The copy is a new
+  draft titled "<title> (copy)" with the same details, application form,
+  stages and stage actions (move-to-stage actions point at the copy's own
+  stages). No candidates are copied.
+- **Delete candidates** from the board's bulk action bar or from a candidate's
+  profile (the ⋯ menu). Deleting removes the candidate from that position only:
+  their scheduled emails are cancelled, and the application, its files, notes
+  and questionnaire answers are deleted. Someone with no other application is
+  deleted entirely, with their email history. The same email address can apply
+  again straight away. This cannot be undone.
+- **Delete a position** from its menu on the Positions list. Its candidates are
+  deleted the same way first. A position with candidates asks you to type its
+  title before it can be deleted.
 
 ### Changed
 

@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { MAX_BULK_SELECTION } from "@/schemas/bulk-candidate-schema";
 import type {
+  BulkCandidateDeleteResult,
   BulkCandidateQuestionnaireResult,
   BulkCandidateUpdate,
   BulkCandidateUpdateResult,
@@ -36,6 +37,7 @@ const harness = vi.hoisted(() => ({
   refetchCandidates: vi.fn(),
   updateMutate: vi.fn(),
   bulkMutate: vi.fn(),
+  bulkDeleteMutate: vi.fn(),
   bulkEmailMutate: vi.fn(),
   exportMutate: vi.fn(),
   questionnaireMutate: vi.fn(),
@@ -69,6 +71,7 @@ vi.mock("@/hooks/use-candidates", () => ({
   }),
   useUpdateCandidate: () => ({ mutate: harness.updateMutate }),
   useBulkUpdateCandidates: () => ({ mutate: harness.bulkMutate }),
+  useBulkDeleteCandidates: () => ({ mutate: harness.bulkDeleteMutate }),
   useBulkEmailCandidates: () => ({ mutate: harness.bulkEmailMutate }),
   useBulkSendQuestionnaire: () => ({ mutate: harness.questionnaireMutate }),
   useExportCandidates: () => ({ mutate: harness.exportMutate }),
@@ -221,6 +224,7 @@ beforeEach(() => {
   harness.refetchCandidates.mockReset();
   harness.updateMutate.mockReset();
   harness.bulkMutate.mockReset();
+  harness.bulkDeleteMutate.mockReset();
   harness.bulkEmailMutate.mockReset();
   harness.questionnaireMutate.mockReset();
   harness.exportMutate.mockReset();
@@ -604,6 +608,83 @@ describe("PipelineBoardScreen bulk archive", () => {
       patch: { status: "archived" },
     });
     expect(screen.getByRole("status")).toHaveTextContent("1 candidate archived");
+  });
+});
+
+describe("PipelineBoardScreen bulk delete", () => {
+  const candidates = [
+    makeCandidate({ id: "application-1", firstName: "Amara" }),
+    makeCandidate({ id: "application-2", firstName: "Bilal" }),
+  ];
+
+  function resolveDeleteWith(result: BulkCandidateDeleteResult) {
+    harness.bulkDeleteMutate.mockImplementation(
+      (_variables, options?: MutateOptions<BulkCandidateDeleteResult>) =>
+        options?.onSuccess?.(result),
+    );
+  }
+
+  async function deleteSelection(user: ReturnType<typeof userEvent.setup>, names: string[]) {
+    await selectCandidates(user, names);
+    await user.click(screen.getByRole("button", { name: "Delete" }));
+    await user.click(screen.getByRole("button", { name: `Delete ${names.length}` }));
+  }
+
+  it("deletes the selection once confirmed and drops it", async () => {
+    const user = userEvent.setup();
+    resolveDeleteWith({ deleted: ["application-1", "application-2"], failures: [] });
+    renderBoard(candidates);
+
+    await deleteSelection(user, ["Amara Okafor", "Bilal Okafor"]);
+
+    expect(harness.bulkDeleteMutate.mock.calls[0]![0]).toEqual({
+      applicationIds: ["application-1", "application-2"],
+    });
+    expect(screen.getByRole("status")).toHaveTextContent("2 candidates deleted");
+    expect(screen.queryByText("2 selected")).toBeNull();
+  });
+
+  it("names the candidates that were not deleted and keeps them selected", async () => {
+    const user = userEvent.setup();
+    resolveDeleteWith({
+      deleted: ["application-1"],
+      failures: [
+        { applicationId: "application-2", reason: "Their scheduled email could not be cancelled" },
+      ],
+    });
+    renderBoard(candidates);
+
+    await deleteSelection(user, ["Amara Okafor", "Bilal Okafor"]);
+
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent("1 of 2 deleted");
+    expect(alert).toHaveTextContent("Bilal Okafor — Their scheduled email could not be cancelled");
+    expect(screen.getByText("1 selected")).toBeInTheDocument();
+  });
+
+  it("reports a whole-request failure and keeps the selection", async () => {
+    const user = userEvent.setup();
+    harness.bulkDeleteMutate.mockImplementation(
+      (_variables, options?: MutateOptions<BulkCandidateDeleteResult>) =>
+        options?.onError?.({ response: { status: 500, data: { error: "Database is down" } } }),
+    );
+    renderBoard(candidates);
+
+    await deleteSelection(user, ["Amara Okafor"]);
+
+    expect(screen.getByRole("alert")).toHaveTextContent("Couldn’t delete");
+    expect(screen.getByRole("alert")).toHaveTextContent("Database is down");
+    expect(screen.getByText("1 selected")).toBeInTheDocument();
+  });
+
+  it("holds every bulk action while the delete is running", async () => {
+    const user = userEvent.setup();
+    renderBoard(candidates);
+
+    await deleteSelection(user, ["Amara Okafor"]);
+
+    expect(screen.getByRole("button", { name: "Delete" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Archive" })).toBeDisabled();
   });
 });
 

@@ -1,8 +1,11 @@
 import { isAxiosError } from "axios";
 
 import { HttpClient } from "@/services/http-client";
+import { deleteInChunks } from "@/utilities/chunked-bulk-delete";
 import { sendInChunks } from "@/utilities/chunked-bulk-send";
 import type {
+  BulkCandidateDelete,
+  BulkCandidateDeleteResult,
   BulkCandidateEmail,
   BulkCandidateEmailResult,
   BulkCandidateQuestionnaire,
@@ -47,6 +50,19 @@ export const CandidatesService = {
 
   bulkUpdate: (input: BulkCandidateUpdate) =>
     HttpClient.post<BulkCandidateUpdateResult, BulkCandidateUpdate>("/applications/bulk", input),
+
+  remove: (id: string) => HttpClient.delete<{ ok: boolean }>(`/applications/${id}`),
+
+  bulkDelete: ({ applicationIds }: BulkCandidateDelete) =>
+    deleteInChunks(
+      applicationIds,
+      (ids) =>
+        HttpClient.post<BulkCandidateDeleteResult, BulkCandidateDelete>(
+          "/applications/bulk-delete",
+          { applicationIds: ids },
+        ),
+      { isRejection: isClientRejection },
+    ),
 
   // Sent a few candidates per request; see `sendInChunks` for why.
   bulkEmail: ({ applicationIds, ...rest }: BulkCandidateEmail) =>

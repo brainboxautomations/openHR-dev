@@ -26,6 +26,7 @@ const harness = vi.hoisted(() => ({
   listNotes: vi.fn(),
   addNote: vi.fn(),
   updateCandidate: vi.fn(),
+  removeCandidate: vi.fn(),
   listByPosition: vi.fn(),
   updatePerson: vi.fn(),
   setRemindersStopped: vi.fn(),
@@ -47,6 +48,7 @@ vi.mock("@/services/candidates-service", () => ({
     listNotes: harness.listNotes,
     addNote: harness.addNote,
     update: harness.updateCandidate,
+    remove: harness.removeCandidate,
     listByPosition: harness.listByPosition,
   },
 }));
@@ -165,7 +167,9 @@ async function renderProfile() {
 
   render(
     <QueryClientProvider client={client}>
-      <CandidateProfilePage />
+      <ToastProvider>
+        <CandidateProfilePage />
+      </ToastProvider>
     </QueryClientProvider>,
   );
 
@@ -193,6 +197,7 @@ beforeEach(() => {
   harness.listByPosition.mockResolvedValue([]);
   harness.addNote.mockReset();
   harness.updateCandidate.mockReset();
+  harness.removeCandidate.mockReset();
   harness.updatePerson.mockReset();
   harness.setRemindersStopped.mockReset();
   harness.resendQuestionnaire.mockReset();
@@ -1324,5 +1329,122 @@ describe("CandidateProfilePage walking a board column", () => {
       expect(harness.push).not.toHaveBeenCalled();
       expect(screen.getByRole("status")).toBeEmptyDOMElement();
     });
+  });
+});
+
+describe("CandidateProfilePage deleting the candidate", () => {
+  async function openDeleteDialog(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(screen.getByRole("button", { name: "More" }));
+    await user.click(screen.getByRole("button", { name: "Delete candidate" }));
+    return screen.getByRole("alertdialog");
+  }
+
+  it("asks before deleting, naming the candidate and the position", async () => {
+    const user = userEvent.setup();
+    await renderProfile();
+
+    const dialog = await openDeleteDialog(user);
+
+    expect(dialog).toHaveTextContent("Delete Amara Okafor?");
+    expect(dialog).toHaveTextContent("their application to Growth Engineer");
+    expect(dialog).toHaveTextContent("can't be undone");
+    expect(harness.removeCandidate).not.toHaveBeenCalled();
+  });
+
+  it("warns that a candidate's only application takes their profile with it", async () => {
+    const user = userEvent.setup();
+    await renderProfile();
+
+    const dialog = await openDeleteDialog(user);
+
+    expect(dialog).toHaveTextContent("their profile and email history are deleted too");
+  });
+
+  it("keeps the person when they applied elsewhere too", async () => {
+    const user = userEvent.setup();
+    harness.profile = makeProfile({
+      applications: [
+        {
+          applicationId: "application-1",
+          positionId: "position-1",
+          positionTitle: "Growth Engineer",
+          stageName: "Applied",
+          archived: false,
+        },
+        {
+          applicationId: "application-2",
+          positionId: "position-2",
+          positionTitle: "Data Analyst",
+          stageName: "Applied",
+          archived: false,
+        },
+      ],
+    });
+    await renderProfile();
+
+    const dialog = await openDeleteDialog(user);
+
+    expect(dialog).toHaveTextContent("Their other applications are kept.");
+  });
+
+  it("deletes the candidate and goes back to the board", async () => {
+    const user = userEvent.setup();
+    harness.removeCandidate.mockResolvedValue({ ok: true });
+    await renderProfile();
+
+    await openDeleteDialog(user);
+    await user.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", { name: "Delete candidate" }),
+    );
+
+    await waitFor(() => expect(harness.push).toHaveBeenCalledWith("/positions/position-1/board"));
+    expect(harness.removeCandidate).toHaveBeenCalledWith("application-1");
+    expect(
+      await screen.findByText("Amara Okafor was deleted from Growth Engineer."),
+    ).toBeInTheDocument();
+  });
+
+  it("says why the delete failed and stays on the profile", async () => {
+    const user = userEvent.setup();
+    harness.removeCandidate.mockRejectedValue(SERVER_REFUSED);
+    await renderProfile();
+
+    await openDeleteDialog(user);
+    await user.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", { name: "Delete candidate" }),
+    );
+
+    const alert = await within(screen.getByRole("alertdialog")).findByRole("alert");
+    expect(alert).toHaveTextContent("Couldn’t delete this candidate");
+    expect(alert).toHaveTextContent("Database is down");
+    expect(harness.push).not.toHaveBeenCalled();
+  });
+
+  it("cannot be confirmed twice while the delete is running", async () => {
+    const user = userEvent.setup();
+    harness.removeCandidate.mockReturnValue(new Promise(() => {}));
+    await renderProfile();
+
+    await openDeleteDialog(user);
+    const confirm = within(screen.getByRole("alertdialog")).getByRole("button", {
+      name: "Delete candidate",
+    });
+    await user.click(confirm);
+
+    await waitFor(() => expect(confirm).toBeDisabled());
+    expect(
+      within(screen.getByRole("alertdialog")).getByRole("button", { name: "Cancel" }),
+    ).toBeDisabled();
+  });
+
+  it("deletes nothing when cancelled", async () => {
+    const user = userEvent.setup();
+    await renderProfile();
+
+    await openDeleteDialog(user);
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(harness.removeCandidate).not.toHaveBeenCalled();
   });
 });

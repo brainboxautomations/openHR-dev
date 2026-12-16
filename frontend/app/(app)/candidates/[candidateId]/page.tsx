@@ -13,8 +13,11 @@ import {
   useCandidates,
   useNotes,
   useAddNote,
+  useDeleteCandidate,
   useUpdateCandidate,
 } from "@/hooks/use-candidates";
+import { useToast } from "@/providers/toast-provider";
+import { DeleteCandidateDialog } from "@/components/organisms/delete-candidate-dialog";
 import { useUpdatePerson } from "@/hooks/use-people";
 import { useResendQuestionnaire, useSetQuestionnaireReminders } from "@/hooks/use-questionnaires";
 import { questionnaireResendAction } from "@/utilities/questionnaire-resend";
@@ -190,6 +193,8 @@ function ProfileView({
   const boardPositionId = searchParams.get("position") ?? application.positionId;
 
   const updateCandidate = useUpdateCandidate(boardPositionId);
+  const deleteCandidate = useDeleteCandidate(application.positionId);
+  const toast = useToast();
   const updatePerson = useUpdatePerson(applicationId);
   const setQuestionnaireReminders = useSetQuestionnaireReminders(applicationId);
   const notesQuery = useNotes(applicationId);
@@ -204,6 +209,9 @@ function ProfileView({
   const stageMenuAnchorRef = useRef<HTMLButtonElement>(null);
   const [positionMenuOpen, setPositionMenuOpen] = useState(false);
   const positionMenuAnchorRef = useRef<HTMLButtonElement>(null);
+  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
+  const moreMenuAnchorRef = useRef<HTMLButtonElement>(null);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [collapsedQ, setCollapsedQ] = useState<ReadonlySet<string>>(() => new Set());
 
   const [failure, setFailure] = useState<ActionFailure | null>(null);
@@ -341,8 +349,37 @@ function ProfileView({
     );
   };
 
+  const askToDelete = () => {
+    setMoreMenuOpen(false);
+    deleteCandidate.reset();
+    setConfirmingDelete(true);
+  };
+
+  const deleteThisCandidate = () =>
+    deleteCandidate.mutate(applicationId, {
+      onSuccess: () => {
+        setConfirmingDelete(false);
+        toast.show({ message: `${name} was deleted from ${application.positionTitle}.` });
+        navigate.push(`/positions/${boardPositionId}/board`);
+      },
+    });
+
   return (
     <div className="flex h-full min-h-0 flex-col bg-white">
+      <DeleteCandidateDialog
+        open={confirmingDelete}
+        candidateName={name}
+        positionTitle={application.positionTitle}
+        hasOtherApplications={applications.some((a) => a.applicationId !== applicationId)}
+        pending={deleteCandidate.isPending}
+        error={
+          deleteCandidate.isError
+            ? apiErrorMessage(deleteCandidate.error, "The server refused, so nothing was deleted.")
+            : null
+        }
+        onConfirm={deleteThisCandidate}
+        onCancel={() => setConfirmingDelete(false)}
+      />
       <div className="shrink-0 border-b border-slate-200">
         <div className="flex items-center gap-2 px-3.5 py-2.5">
           <Button
@@ -420,12 +457,30 @@ function ProfileView({
             />
           </button>
           <button
+            ref={moreMenuAnchorRef}
             type="button"
+            onClick={() => setMoreMenuOpen((v) => !v)}
             className="flex h-7.5 w-7.5 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100"
             aria-label="More"
           >
             <DotsIcon size={16} />
           </button>
+          <FloatingMenu
+            open={moreMenuOpen}
+            onClose={() => setMoreMenuOpen(false)}
+            anchorRef={moreMenuAnchorRef}
+            align="end"
+          >
+            <div className="w-48 rounded-xl border border-slate-200 bg-white p-1.5 shadow-modal">
+              <button
+                type="button"
+                onClick={askToDelete}
+                className="flex w-full items-center rounded-md px-2.5 py-2 text-left text-[13px] text-red-700 hover:bg-red-50"
+              >
+                Delete candidate
+              </button>
+            </div>
+          </FloatingMenu>
         </div>
 
         {screeningSession?.allDone && (

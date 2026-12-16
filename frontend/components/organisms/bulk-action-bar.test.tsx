@@ -52,6 +52,7 @@ function renderBar(overrides: Partial<BulkActionBarProps> = {}) {
     onSendEmail: vi.fn(),
     onSendQuestionnaire: vi.fn(),
     onArchive: vi.fn(),
+    onDelete: vi.fn(),
     onExport: vi.fn(),
     onClearSelection: vi.fn(),
     onDismissOutcome: vi.fn(),
@@ -145,6 +146,82 @@ describe("BulkActionBar archive", () => {
     await user.click(screen.getByRole("button", { name: "Archive" }));
 
     expect(screen.getByText("Archive 1 candidate?")).toBeInTheDocument();
+  });
+});
+
+describe("BulkActionBar delete", () => {
+  it("asks for confirmation before deleting anything", async () => {
+    const user = userEvent.setup();
+    const props = renderBar();
+
+    await user.click(screen.getByRole("button", { name: "Delete" }));
+
+    expect(screen.getByText("Permanently delete 3 candidates?")).toBeInTheDocument();
+    expect(props.onDelete).not.toHaveBeenCalled();
+  });
+
+  it("says the delete takes their files and cannot be undone", async () => {
+    const user = userEvent.setup();
+    renderBar();
+
+    await user.click(screen.getByRole("button", { name: "Delete" }));
+
+    expect(screen.getByText(/with their files/)).toBeInTheDocument();
+    expect(screen.getByText(/can't be undone/)).toBeInTheDocument();
+  });
+
+  it("deletes once the confirmation is accepted and closes the panel", async () => {
+    const user = userEvent.setup();
+    const props = renderBar();
+
+    await user.click(screen.getByRole("button", { name: "Delete" }));
+    await user.click(screen.getByRole("button", { name: "Delete 3" }));
+
+    expect(props.onDelete).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText("Permanently delete 3 candidates?")).toBeNull();
+  });
+
+  it("deletes nothing when the confirmation is cancelled", async () => {
+    const user = userEvent.setup();
+    const props = renderBar();
+
+    await user.click(screen.getByRole("button", { name: "Delete" }));
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+
+    expect(props.onDelete).not.toHaveBeenCalled();
+    expect(screen.queryByText("Permanently delete 3 candidates?")).toBeNull();
+  });
+
+  it("uses the singular when only one candidate is selected", async () => {
+    const user = userEvent.setup();
+    renderBar({ selectedCount: 1 });
+
+    await user.click(screen.getByRole("button", { name: "Delete" }));
+
+    expect(screen.getByText("Permanently delete 1 candidate?")).toBeInTheDocument();
+  });
+
+  it("cannot be started again while a delete is in flight", () => {
+    renderBar({ pendingAction: "delete" });
+
+    expect(screen.getByRole("button", { name: "Delete" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Archive" })).toBeDisabled();
+  });
+
+  it("names the candidates a partial delete left behind", () => {
+    renderBar({
+      outcome: {
+        tone: "partial",
+        title: "2 of 3 deleted",
+        message: "1 failed and stays selected. The rest went through and are unaffected.",
+        details: [
+          "Chen Wei — A scheduled email to this candidate could not be cancelled, so nothing was deleted. Try again.",
+        ],
+      },
+    });
+
+    expect(screen.getByRole("alert")).toHaveTextContent("2 of 3 deleted");
+    expect(screen.getByRole("alert")).toHaveTextContent("Chen Wei");
   });
 });
 

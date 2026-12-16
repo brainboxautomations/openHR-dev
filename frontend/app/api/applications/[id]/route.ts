@@ -3,10 +3,16 @@ import { z } from "zod";
 
 import { apiError, apiUnexpected, requireUser } from "@/app/api/_helpers";
 import { mapCandidate } from "@/app/api/_mappers";
+import { CANDIDATE_NOT_FOUND } from "@/app/api/applications/_bulk";
+import { deleteApplications } from "@/app/api/applications/_delete";
 import { CANDIDATE_SELECT } from "@/app/api/applications/_shared";
 import type { TablesUpdate } from "@/types/database.types";
 
 type RouteContext = { params: Promise<{ id: string }> };
+
+export const runtime = "nodejs";
+
+const applicationIdSchema = z.uuid("That is not a candidate id");
 
 const patchSchema = z
   .object({
@@ -75,6 +81,25 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
     return NextResponse.json({
       candidate: mapCandidate(full),
     });
+  } catch (error) {
+    return apiUnexpected(error);
+  }
+}
+
+export async function DELETE(_request: NextRequest, { params }: RouteContext) {
+  const ctx = await requireUser();
+  if (ctx instanceof NextResponse) return ctx;
+  const { supabase } = ctx;
+
+  const parsed = applicationIdSchema.safeParse((await params).id);
+  if (!parsed.success) return apiError(parsed.error.issues[0]?.message ?? "Invalid id", 422);
+
+  try {
+    const { failures } = await deleteApplications(supabase, [parsed.data]);
+    const failure = failures[0];
+    if (!failure) return NextResponse.json({ ok: true });
+    if (failure.reason === CANDIDATE_NOT_FOUND) return apiError(failure.reason, 404);
+    return apiError(failure.reason, 500);
   } catch (error) {
     return apiUnexpected(error);
   }

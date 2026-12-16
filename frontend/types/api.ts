@@ -153,6 +153,15 @@ export type BulkCandidateUpdateResult = {
   failures: BulkCandidateFailure[];
 };
 
+export type BulkCandidateDelete = {
+  applicationIds: string[];
+};
+
+export type BulkCandidateDeleteResult = {
+  deleted: string[];
+  failures: BulkCandidateFailure[];
+};
+
 export type BulkCandidateEmail = {
   applicationIds: string[];
   messageTemplateId: string;

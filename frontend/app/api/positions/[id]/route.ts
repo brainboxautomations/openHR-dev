@@ -9,10 +9,15 @@ import {
 } from "@/schemas/position-schema";
 import { apiError, apiUnexpected, requireUser } from "@/app/api/_helpers";
 import { mapPosition } from "@/app/api/_mappers";
+import { deleteEveryApplicationOnPosition } from "@/app/api/applications/_delete";
 import { POSITION_DETAIL_SELECT, toRow } from "@/app/api/positions/_shared";
 import type { Database } from "@/types/database.types";
 
+export const runtime = "nodejs";
+
 type RouteContext = { params: Promise<{ id: string }> };
+
+const positionIdSchema = z.uuid("That is not a position id");
 
 const positionPatchSchema = positionInputSchema
   .partial()
@@ -130,9 +135,27 @@ export async function DELETE(_request: NextRequest, { params }: RouteContext) {
   const ctx = await requireUser();
   if (ctx instanceof NextResponse) return ctx;
   const { supabase } = ctx;
-  const { id } = await params;
 
-  const { error } = await supabase.from("positions").delete().eq("id", id);
-  if (error) return apiError(error.message, 500);
-  return NextResponse.json({ ok: true });
+  const parsed = positionIdSchema.safeParse((await params).id);
+  if (!parsed.success) return apiError(parsed.error.issues[0]?.message ?? "Invalid id", 422);
+  const id = parsed.data;
+
+  try {
+    const { data: position, error: readErr } = await supabase
+      .from("positions")
+      .select("id")
+      .eq("id", id)
+      .maybeSingle();
+    if (readErr) return apiError(readErr.message, 500);
+    if (!position) return apiError("Position not found", 404);
+
+    const candidatesFailure = await deleteEveryApplicationOnPosition(supabase, id);
+    if (candidatesFailure) return apiError(candidatesFailure.error, 500);
+
+    const { error } = await supabase.from("positions").delete().eq("id", id);
+    if (error) return apiError(error.message, 500);
+    return NextResponse.json({ ok: true });
+  } catch (error) {
+    return apiUnexpected(error);
+  }
 }

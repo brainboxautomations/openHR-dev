@@ -24,5 +24,8 @@ export const PositionsService = {
       status,
     }).then((r) => r.position),
 
+  clone: (id: string) =>
+    HttpClient.post<{ position: Position }>(`/positions/${id}/clone`).then((r) => r.position),
+
   remove: (id: string) => HttpClient.delete<{ ok: boolean }>(`/positions/${id}`),
 };
